@@ -746,9 +746,11 @@ export default function App() {
   var totBeleg     = spaarMonth.filter(function(p){ return p.type === "beleggen"; }).reduce(function(s,p){ return s+(p.planned||0); }, 0);
   var kinderopvangPost = spaarMonth.find(function(p){ return p.type === "kinderopvang"; });
   var kinderopvangPlan = kinderopvangPost ? (kinderopvangPost.planned || 0) : 0;
-  var totSpaarActOnly = monthData.spaarActueel != null
-    ? monthData.spaarActueel
-    : totSpaarOnly + kinderopvangPlan;
+  var prevMk2 = month === 0 ? (year-1)+"-11" : year+"-"+(month-1);
+  var prevMonthSpaarEind = (data.months[prevMk2] && data.months[prevMk2].spaarEind != null) ? data.months[prevMk2].spaarEind : null;
+  var effectiveSpaarBegin = monthData.spaarBegin != null ? monthData.spaarBegin : prevMonthSpaarEind;
+  var werkelijkGespaard = (monthData.spaarEind != null && effectiveSpaarBegin != null) ? monthData.spaarEind - effectiveSpaarBegin : null;
+  var totSpaarActOnly = werkelijkGespaard != null ? werkelijkGespaard : totSpaarOnly + kinderopvangPlan;
   var totBelegAct = monthData.belegActueel != null
     ? monthData.belegActueel
     : spaarMonth.filter(function(p){ return p.type === "beleggen"; }).reduce(function(s,p){ return s + (p.actual !== null && p.actual !== undefined ? p.actual : (p.planned||0)); }, 0);
@@ -762,8 +764,11 @@ export default function App() {
       var sp  = data.spaar[key];
       var planned = sp ? sp.reduce(function(s,p){ return s + (p.planned||0); }, 0) : 0;
       var value;
-      if (md && (md.spaarActueel != null || md.belegActueel != null)) {
-        var spVal = md.spaarActueel != null ? md.spaarActueel : 0;
+      if (md && (md.spaarEind != null || md.belegActueel != null)) {
+        var prevChartKey = i === 0 ? (year-1)+"-11" : year+"-"+(i-1);
+        var prevChartMd = data.months[prevChartKey];
+        var chartBegin = md.spaarBegin != null ? md.spaarBegin : (prevChartMd && prevChartMd.spaarEind != null ? prevChartMd.spaarEind : null);
+        var spVal = (md.spaarEind != null && chartBegin != null) ? md.spaarEind - chartBegin : 0;
         var beVal = md.belegActueel != null ? md.belegActueel : 0;
         value = spVal + beVal;
       } else {
@@ -1206,52 +1211,6 @@ export default function App() {
           {/* SPAREN */}
           {tab === "sparen" && (
             <div>
-              {/* Beginstand spaargeld */}
-              <Card style={{ marginBottom:"1rem" }}>
-                <Sec>Spaarsaldo</Sec>
-                <div style={{ display:"flex", flexDirection:"column", gap:".6rem" }}>
-                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                    <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Huidig saldo</span>
-                    <DecInput
-                      value={monthData.spaarBegin != null ? monthData.spaarBegin : null}
-                      onCommit={function(v){ saveMonthData(Object.assign({}, monthData, { spaarBegin: v })); }}
-                      placeholder="Voer in..."
-                      style={{ textAlign:"right", width:"9rem", fontSize:".88rem", fontWeight:600 }}
-                    />
-                  </div>
-                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                    <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Geplande bijdrage</span>
-                    <span style={{ fontWeight:600, fontSize:".88rem", color:"var(--green)" }}>{fmt(totSpaarOnly + kinderopvangPlan)}</span>
-                  </div>
-                  <div style={{ borderTop:"1px solid var(--border)", paddingTop:".5rem", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                    <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Verwacht eindstand</span>
-                    <span style={{ fontWeight:700, fontSize:".9rem" }}>{monthData.spaarBegin != null ? fmt(monthData.spaarBegin + totSpaarOnly + kinderopvangPlan) : "—"}</span>
-                  </div>
-                  {monthData.spaarBegin != null && monthData.spaarActueel != null && (
-                    <>
-                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                        <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Gespaard deze maand</span>
-                        <span style={{ fontWeight:600, fontSize:".88rem" }}>{fmt(monthData.spaarActueel)}</span>
-                      </div>
-                      <div style={{ borderTop:"1px solid var(--border)", paddingTop:".5rem", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                        <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Actueel eindstand</span>
-                        {(function(){
-                          var actEind = monthData.spaarBegin + monthData.spaarActueel;
-                          var verwEind = monthData.spaarBegin + totSpaarOnly + kinderopvangPlan;
-                          var diff = actEind - verwEind;
-                          return (
-                            <span style={{ fontWeight:700, fontSize:".9rem", color: diff >= 0 ? "var(--green)" : "var(--red)" }}>
-                              {fmt(actEind)}{" "}
-                              <span style={{ fontSize:".78rem", fontWeight:400, color: diff >= 0 ? "var(--green)" : "var(--red)" }}>({diff >= 0 ? "+" : ""}{fmt(diff)})</span>
-                            </span>
-                          );
-                        })()}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </Card>
-
               <div className="two-col" style={{ marginBottom:"1rem" }}>
                 <AvailBar user={DIRK}    available={availD} allocated={allocD}/>
                 <AvailBar user={SHELLEY} available={availS} allocated={allocS}/>
@@ -1372,6 +1331,58 @@ export default function App() {
                   <span style={{ fontWeight:600, color:"#7c3aed" }}>{fmt(totSpaar)}</span>
                 </div>
               </Card>
+
+              {/* Spaarsaldo */}
+              <Card style={{ marginTop:"1rem" }}>
+                <Sec>Spaarsaldo</Sec>
+                <div style={{ display:"flex", flexDirection:"column", gap:".6rem" }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                    <span style={{ fontSize:".84rem", color:"var(--text2)" }}>
+                      Huidig saldo
+                      {monthData.spaarBegin == null && prevMonthSpaarEind != null && (
+                        <span style={{ fontSize:".75rem", color:"var(--text3)", marginLeft:".4rem" }}>(vorige maand: {fmt(prevMonthSpaarEind)})</span>
+                      )}
+                    </span>
+                    <DecInput
+                      value={monthData.spaarBegin != null ? monthData.spaarBegin : null}
+                      onCommit={function(v){ saveMonthData(Object.assign({}, monthData, { spaarBegin: v })); }}
+                      placeholder={prevMonthSpaarEind != null ? String(Math.round(prevMonthSpaarEind)) : "Voer in..."}
+                      style={{ textAlign:"right", width:"9rem", fontSize:".88rem", fontWeight:600 }}
+                    />
+                  </div>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                    <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Geplande bijdrage</span>
+                    <span style={{ fontWeight:600, fontSize:".88rem", color:"var(--green)" }}>{fmt(totSpaarOnly + kinderopvangPlan)}</span>
+                  </div>
+                  <div style={{ borderTop:"1px solid var(--border)", paddingTop:".5rem", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                    <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Verwacht eindstand</span>
+                    <span style={{ fontWeight:700, fontSize:".9rem" }}>{effectiveSpaarBegin != null ? fmt(effectiveSpaarBegin + totSpaarOnly + kinderopvangPlan) : "—"}</span>
+                  </div>
+                  {monthData.spaarEind != null && effectiveSpaarBegin != null && (
+                    <>
+                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                        <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Werkelijk eindsaldo</span>
+                        <span style={{ fontWeight:600, fontSize:".88rem" }}>{fmt(monthData.spaarEind)}</span>
+                      </div>
+                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                        <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Gespaard deze maand</span>
+                        <span style={{ fontWeight:600, fontSize:".88rem", color: werkelijkGespaard != null && werkelijkGespaard >= 0 ? "var(--green)" : "var(--red)" }}>{werkelijkGespaard != null ? fmt(werkelijkGespaard) : "—"}</span>
+                      </div>
+                      <div style={{ borderTop:"1px solid var(--border)", paddingTop:".5rem", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                        <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Verschil vs gepland</span>
+                        {(function(){
+                          var diff = (werkelijkGespaard || 0) - (totSpaarOnly + kinderopvangPlan);
+                          return (
+                            <span style={{ fontWeight:700, fontSize:".9rem", color: diff >= 0 ? "var(--green)" : "var(--red)" }}>
+                              {diff >= 0 ? "+" : ""}{fmt(diff)}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </Card>
             </div>
           )}
 
@@ -1457,16 +1468,14 @@ export default function App() {
                   <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Totaal gepland</span>
                   <span style={{ fontWeight:700, color:"var(--text1)" }}>{fmt(totSpaar)}</span>
                 </div>
-                {monthData.spaarBegin != null && monthData.spaarActueel != null && (
+                {monthData.spaarEind != null && effectiveSpaarBegin != null && (
                   <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:".5rem" }}>
                     <span style={{ fontSize:".82rem", color:"var(--text2)" }}>Eindstand spaargeld</span>
                     {(function(){
-                      var actEind = monthData.spaarBegin + monthData.spaarActueel;
-                      var verwEind = monthData.spaarBegin + totSpaarOnly + kinderopvangPlan;
-                      var diff = actEind - verwEind;
+                      var diff = (werkelijkGespaard || 0) - (totSpaarOnly + kinderopvangPlan);
                       return (
                         <span style={{ fontWeight:600, fontSize:".82rem", color: diff >= 0 ? "var(--green)" : "var(--red)" }}>
-                          {fmt(actEind)}{" "}
+                          {fmt(monthData.spaarEind)}{" "}
                           <span style={{ fontSize:".75rem", fontWeight:400 }}>({diff >= 0 ? "+" : ""}{fmt(diff)})</span>
                         </span>
                       );
@@ -1734,7 +1743,7 @@ export default function App() {
                   ? <div style={{ display:"flex", gap:".4rem" }}>
                       <span style={{ fontSize:".78rem", color:"var(--text3)" }}>Zeker?</span>
                       <button style={ghostBtn} onClick={function(){ setClearConfirm(false); }}>Nee</button>
-                      <button style={Object.assign({},ghostBtn,{color:"var(--red)"})} onClick={function(){ saveMonthData(Object.assign({},monthData,{actuals:{},txByPost:{},spaarActueel:null,belegActueel:null,kinderopvangActueel:null})); setClearConfirm(false); setOpenTxPost(null); }}>Ja, legen</button>
+                      <button style={Object.assign({},ghostBtn,{color:"var(--red)"})} onClick={function(){ saveMonthData(Object.assign({},monthData,{actuals:{},txByPost:{},spaarEind:null,belegActueel:null,kinderopvangActueel:null})); setClearConfirm(false); setOpenTxPost(null); }}>Ja, legen</button>
                     </div>
                   : <button style={ghostBtn} onClick={function(){ setClearConfirm(true); }}>Alles legen</button>
                 }
@@ -1796,17 +1805,17 @@ export default function App() {
 
               <Card className="card-pad" style={{ padding:"1rem 1.1rem" }}>
                 <div className="check-row" style={{ padding:".35rem .4rem" }}>
-                  <span style={{ fontWeight:600, fontSize:".88rem" }}>Totaal gespaard</span>
-                  <span style={{ textAlign:"right", fontSize:".8rem", color:"var(--text3)" }}>{fmt(totSpaarOnly + kinderopvangPlan)}</span>
+                  <span style={{ fontWeight:600, fontSize:".88rem" }}>Eindsaldo spaargeld</span>
+                  <span style={{ textAlign:"right", fontSize:".8rem", color:"var(--text3)" }}>{effectiveSpaarBegin != null ? fmt(effectiveSpaarBegin + totSpaarOnly + kinderopvangPlan) : "—"}</span>
                   <div style={{ display:"flex", justifyContent:"flex-end" }}>
                     <DecInput
-                      value={monthData.spaarActueel != null ? monthData.spaarActueel : null}
-                      onCommit={function(v){ saveMonthData(Object.assign({}, monthData, { spaarActueel: v })); }}
-                      placeholder={String((totSpaarOnly + kinderopvangPlan).toFixed(0))}
+                      value={monthData.spaarEind != null ? monthData.spaarEind : null}
+                      onCommit={function(v){ saveMonthData(Object.assign({}, monthData, { spaarEind: v })); }}
+                      placeholder={effectiveSpaarBegin != null ? String(Math.round(effectiveSpaarBegin + totSpaarOnly + kinderopvangPlan)) : "Voer eindsaldo in"}
                       style={inpRight}
                     />
                   </div>
-                  <div className="diff-col" style={{ display:"flex", justifyContent:"flex-end" }}><DiffBadge planned={totSpaarOnly + kinderopvangPlan} actual={monthData.spaarActueel != null ? monthData.spaarActueel : null} invert/></div>
+                  <div className="diff-col" style={{ display:"flex", justifyContent:"flex-end" }}><DiffBadge planned={totSpaarOnly + kinderopvangPlan} actual={werkelijkGespaard} invert/></div>
                 </div>
               </Card>
 
