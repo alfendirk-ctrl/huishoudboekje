@@ -13,14 +13,23 @@ async function saveShared(data) { return dbSave(_syncCode.v, data) }
 async function loadMemory() { return dbLoad(MEMORY_KEY, {}) }
 async function saveMemory(mem) { return dbSave(MEMORY_KEY, mem) }
 
-// Normalize a transaction description to a stable key for memory lookup
-// Strip numbers, amounts, dates, terminal codes so "Albert Heijn 1094" == "Albert Heijn 2031"
+// Normalize description to a stable memory key — uppercase + strip all digits
+// "ALBERT HEIJN 1094" and "ALBERT HEIJN 1702" both become "ALBERT HEIJN"
 function memKey(desc) {
   return (desc||"")
+    .toUpperCase()
+    .replace(/[0-9]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
+}
+// Legacy normalization for backward-compatibility with previously stored keys
+function memKeyLegacy(desc) {
+  return (desc||"")
     .toLowerCase()
-    .replace(/[0-9]{4,}/g, "")   // remove long numbers (terminal IDs etc)
-    .replace(/[0-9]+,[0-9]+/g, "") // remove amounts like 12,50
-    .replace(/\d+/g, "")      // remove standalone short numbers
+    .replace(/[0-9]{4,}/g, "")
+    .replace(/[0-9]+,[0-9]+/g, "")
+    .replace(/\d+/g, "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 60);
@@ -184,9 +193,10 @@ function parseRabobank(text) {
     var code     = r[13]||"";
     var name     = r[9]||"";
     var omschr   = r[19]||"";
+    var iban     = (r[8]||"").replace(/\s+/g,"").toUpperCase();
     var desc     = [name, omschr].filter(function(s){ return s.trim(); }).join(" / ").slice(0, 120);
     var txClass  = classifyTx(code, name, omschr);
-    return { id:newId(), desc:desc, name:name, amount:amount, isCredit:isCredit, date:r[4]||"", code:code, txClass:txClass };
+    return { id:newId(), desc:desc, name:name, iban:iban, amount:amount, isCredit:isCredit, date:r[4]||"", code:code, txClass:txClass };
   }).filter(function(r){ return r && r.amount > 0 && !r.isCredit; });
 }
 
@@ -217,21 +227,52 @@ var KW = [
   {w:["bitease"],                    id:"bitease"},
 ];
 
-function kwMatch(desc, posts) {
+function kwMatch(desc, posts, rules) {
   var d = (desc||"").toLowerCase();
-  for (var i=0; i<KW.length; i++) {
-    for (var j=0; j<KW[i].w.length; j++) {
-      if (d.indexOf(KW[i].w[j]) !== -1) {
-        if (posts.find(function(p){ return p.id===KW[i].id; })) return KW[i].id;
+  var ruleSet = rules || KW;
+  for (var i=0; i<ruleSet.length; i++) {
+    for (var j=0; j<ruleSet[i].w.length; j++) {
+      if (d.indexOf(ruleSet[i].w[j]) !== -1) {
+        if (posts.find(function(p){ return p.id===ruleSet[i].id; })) return ruleSet[i].id;
       }
     }
   }
   return "__onbekend__";
 }
 
+// Optional Claude Haiku categorization for unrecognized transactions
+// Requires VITE_ANTHROPIC_KEY in .env
+async function callHaiku(unknownTxs, posts) {
+  var key = import.meta.env.VITE_ANTHROPIC_KEY;
+  if (!key || !unknownTxs.length) return null;
+  try {
+    var postList = posts.map(function(p){ return p.id+": "+p.label; }).join("\n");
+    var resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true"
+      },
+      body: JSON.stringify({
+        model: "claude-haiku-5-5",
+        max_tokens: 512,
+        system: "Je bent een assistent die bankafschriften categoriseert voor een Nederlands huishoudbudget. Antwoord alleen via de tool.",
+        messages: [{ role: "user", content: "Categoriseer deze transacties:\n"+unknownTxs.map(function(t,i){ return i+". "+t.desc+" (€"+t.amount+")"; }).join("\n")+"\n\nBeschikbare posten:\n"+postList }],
+        tools: [{ name: "assign", description: "Wijs posten toe", input_schema: { type:"object", properties: { assignments: { type:"array", items: { type:"object", properties: { index:{type:"number"}, post_id:{type:"string",enum:posts.map(function(p){return p.id;})} }, required:["index","post_id"] } } }, required:["assignments"] } }],
+        tool_choice: { type:"tool", name:"assign" }
+      })
+    });
+    if (!resp.ok) return null;
+    var data = await resp.json();
+    var tool = data.content && data.content.find(function(c){ return c.type==="tool_use"; });
+    return tool ? tool.input.assignments : null;
+  } catch(e) { return null; }
+}
+
 function aiCategorize(transactions, posts) {
   if (!transactions.length) return [];
-  // Always use keyword matching as the base - it works offline and is fast
   var kwResults = transactions.map(function(t,i){ return {index:i, postId:kwMatch(t.desc,posts)}; });
   return kwResults;
 }
@@ -775,6 +816,9 @@ export default function App() {
   var [aiMsg,       setAiMsg]       = useState("");
   var [openTxPost,  setOpenTxPost]  = useState(null);
   var [clearConfirm,setClearConfirm]= useState(false);
+  var [rulesOpen,   setRulesOpen]   = useState(false);
+  var [rulesDraft,  setRulesDraft]  = useState(null);
+  var [rulesErr,    setRulesErr]    = useState("");
   var fileRef = useRef();
 
   var acctPosts = importAcct === "samen"
@@ -789,20 +833,53 @@ export default function App() {
     return map;
   }, [importRows]);
 
-  function runAI(toCateg) {
+  async function runAI(toCateg) {
     setImportStep("ai_processing");
     setAiMsg(toCateg.length + " transacties herkennen...");
     var fromMemory = 0;
+    var unrecognized = [];
+
     var result = toCateg.map(function(r) {
+      // 1. IBAN memory lookup
+      var ibanKey = r.iban ? "iban:" + r.iban : null;
+      if (ibanKey && memory[ibanKey] && posts.find(function(p){ return p.id === memory[ibanKey]; })) {
+        fromMemory++;
+        return Object.assign({}, r, { include:true, assignedId:memory[ibanKey], _fromMemory:true });
+      }
+      // 2. New desc key (uppercase, strip all digits)
       var k = memKey(r.desc);
-      // Check learned memory first
       if (memory[k] && posts.find(function(p){ return p.id === memory[k]; })) {
         fromMemory++;
         return Object.assign({}, r, { include:true, assignedId:memory[k], _fromMemory:true });
       }
-      // Fall back to keyword matching
-      return Object.assign({}, r, { include:true, assignedId:kwMatch(r.desc, acctPosts) });
+      // 3. Legacy desc key (lowercase, strip long numbers) for backward compat
+      var kLeg = memKeyLegacy(r.desc);
+      if (kLeg !== k && memory[kLeg] && posts.find(function(p){ return p.id === memory[kLeg]; })) {
+        fromMemory++;
+        return Object.assign({}, r, { include:true, assignedId:memory[kLeg], _fromMemory:true });
+      }
+      // 4. Keyword rules
+      var kwResult = kwMatch(r.desc, acctPosts, data.rules);
+      if (kwResult !== "__onbekend__") {
+        return Object.assign({}, r, { include:true, assignedId:kwResult });
+      }
+      unrecognized.push(r);
+      return Object.assign({}, r, { include:true, assignedId:"__onbekend__" });
     });
+
+    // 5. Claude Haiku for unrecognized (optional)
+    if (unrecognized.length > 0) {
+      var haiku = await callHaiku(unrecognized, acctPosts);
+      if (haiku) {
+        haiku.forEach(function(a) {
+          var idx = result.findIndex(function(r){ return r === unrecognized[a.index]; });
+          if (idx !== -1 && acctPosts.find(function(p){ return p.id === a.post_id; })) {
+            result[idx] = Object.assign({}, result[idx], { assignedId:a.post_id, _fromAI:true });
+          }
+        });
+      }
+    }
+
     setImportRows(function(prev){ return [...result, ...prev.filter(function(r){ return r._fromTriage || r._fromMemory; })]; });
     setImportStep("preview");
     setAiMsg(fromMemory > 0 ? fromMemory + " herkend uit geheugen" : "");
@@ -826,8 +903,11 @@ export default function App() {
         var autoHandled = [];
         var stillNeedTriage = [];
         needsTriage.forEach(function(r) {
+          var ibanKey = r.iban ? "iban:" + r.iban : null;
+          var ibanMem = ibanKey ? memory[ibanKey] : null;
           var k = memKey(r.desc);
-          var mem = memory[k];
+          var kLeg = memKeyLegacy(r.desc);
+          var mem = ibanMem || memory[k] || (kLeg !== k ? memory[kLeg] : null);
           if (mem === "__skip__") {
             // silently skip
           } else if (mem && posts.find(function(p){ return p.id === mem; })) {
@@ -864,11 +944,14 @@ export default function App() {
     var memChanged = false;
     triageRows.forEach(function(r) {
       var k = memKey(r.desc);
+      var ibanKey = r.iban ? "iban:" + r.iban : null;
       if (!k) return;
-      if (r.triageDecision === "overslaan" && newMem[k] !== "__skip__") {
-        newMem[k] = "__skip__"; memChanged = true;
-      } else if (r.triageDecision === "handmatig" && r.assignedId !== "__onbekend__" && newMem[k] !== r.assignedId) {
-        newMem[k] = r.assignedId; memChanged = true;
+      if (r.triageDecision === "overslaan") {
+        if (newMem[k] !== "__skip__") { newMem[k] = "__skip__"; memChanged = true; }
+        if (ibanKey && newMem[ibanKey] !== "__skip__") { newMem[ibanKey] = "__skip__"; memChanged = true; }
+      } else if (r.triageDecision === "handmatig" && r.assignedId !== "__onbekend__") {
+        if (newMem[k] !== r.assignedId) { newMem[k] = r.assignedId; memChanged = true; }
+        if (ibanKey && newMem[ibanKey] !== r.assignedId) { newMem[ibanKey] = r.assignedId; memChanged = true; }
       }
     });
     if (memChanged) { setMemory(newMem); saveMemory(newMem); }
@@ -901,10 +984,9 @@ export default function App() {
     var learned = 0;
     importRows.filter(function(r){ return r.include !== false && r.assignedId !== "__onbekend__" && r.assignedId !== "__overige__"; }).forEach(function(r) {
       var k = memKey(r.desc);
-      if (k && (!newMemory[k] || newMemory[k] !== r.assignedId)) {
-        newMemory[k] = r.assignedId;
-        learned++;
-      }
+      if (k && newMemory[k] !== r.assignedId) { newMemory[k] = r.assignedId; learned++; }
+      var ibanKey = r.iban ? "iban:" + r.iban : null;
+      if (ibanKey && newMemory[ibanKey] !== r.assignedId) { newMemory[ibanKey] = r.assignedId; learned++; }
     });
     if (learned > 0) {
       setMemory(newMemory);
@@ -1573,6 +1655,7 @@ export default function App() {
                                         <div style={{ fontSize:".77rem", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                                           {r.desc}
                                           {r._fromMemory && <span className="badge" style={{ marginLeft:4, color:"var(--green)", background:"var(--green-l)", border:"1px solid #bbf7d0", fontSize:".6rem" }}>geleerd</span>}
+                                          {r._fromAI && <span className="badge" style={{ marginLeft:4, color:"#7c3aed", background:"#ede9fe", border:"1px solid #c4b5fd", fontSize:".6rem" }}>AI</span>}
                                         </div>
                                         <div style={{ fontSize:".65rem", color:"var(--text3)" }}>{r.date}</div>
                                       </div>
@@ -1753,6 +1836,41 @@ export default function App() {
                   <div style={{ fontSize:".72rem", color:"var(--text3)", marginTop:".4rem" }}>Volgende maand zie je een terugblik op de afwijkingen</div>
                 </div>
               )}
+
+              {/* Rules editor */}
+              <Card style={{ marginTop:"1.25rem", padding:"1rem 1.1rem" }}>
+                <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", cursor:"pointer" }} onClick={function(){ setRulesOpen(function(o){ if (o) { setRulesDraft(null); setRulesErr(""); } return !o; }); }}>
+                  <span style={{ fontSize:".84rem", fontWeight:600 }}>Herkenninsregels</span>
+                  <span style={{ fontSize:".75rem", color:"var(--text3)" }}>{rulesOpen ? "Verbergen" : "Bewerken"}</span>
+                </div>
+                {rulesOpen && (
+                  <div style={{ marginTop:".75rem" }}>
+                    <div style={{ fontSize:".72rem", color:"var(--text3)", marginBottom:".5rem" }}>Elk object heeft <code>w</code> (zoekwoorden) en <code>id</code> (post-ID). Wijzigingen worden opgeslagen.</div>
+                    <textarea
+                      style={{ width:"100%", minHeight:"180px", fontFamily:"monospace", fontSize:".72rem", border:"1px solid var(--border)", borderRadius:"var(--radius-sm)", padding:".5rem", background:"var(--surface)", color:"var(--text)", resize:"vertical", boxSizing:"border-box" }}
+                      value={rulesDraft !== null ? rulesDraft : JSON.stringify(data.rules || KW, null, 2)}
+                      onChange={function(e){ setRulesDraft(e.target.value); setRulesErr(""); }}
+                    />
+                    {rulesErr && <div style={{ fontSize:".72rem", color:"var(--red)", marginTop:".25rem" }}>{rulesErr}</div>}
+                    {rulesDraft !== null && (
+                      <div style={{ display:"flex", gap:".5rem", marginTop:".5rem" }}>
+                        <button style={ghostBtn} onClick={function(){ setRulesDraft(null); setRulesErr(""); }}>Annuleren</button>
+                        <button style={Object.assign({},primaryBtn,{flex:1})} onClick={function(){
+                          try {
+                            var parsed = JSON.parse(rulesDraft);
+                            if (!Array.isArray(parsed)) throw new Error("Moet een array zijn");
+                            for (var i=0; i<parsed.length; i++) {
+                              if (!Array.isArray(parsed[i].w) || typeof parsed[i].id !== "string") throw new Error("Item "+i+": w (array) en id (string) vereist");
+                            }
+                            setData(function(d){ return Object.assign({},d,{rules:parsed}); });
+                            setRulesDraft(null); setRulesErr("");
+                          } catch(ex) { setRulesErr("Ongeldige JSON: " + ex.message); }
+                        }}>Opslaan</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Card>
             </div>
           )}
 
