@@ -472,6 +472,28 @@ function BarChart({ data }) {
     </div>
   );
 }
+function GroupBarChart({ data, color }) {
+  var max = Math.max.apply(null, data.map(function(d){ return Math.max(d.value||0, d.planned||0); }).concat([100]));
+  return (
+    <div style={{ display:"flex", gap:3, alignItems:"flex-end", height:70 }}>
+      {data.map(function(d) {
+        var hAct  = max > 0 ? Math.max(((d.value||0) / max) * 100, (d.value||0) > 0 ? 2 : 0) : 0;
+        var hPlan = max > 0 ? Math.max(((d.planned||0) / max) * 100, (d.planned||0) > 0 ? 2 : 0) : 0;
+        var isOver = d.value > 0 && d.value > (d.planned||0);
+        var col = d.current ? color : (isOver ? "var(--red)" : (d.value > 0 ? "var(--green)" : "transparent"));
+        return (
+          <div key={d.label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:2 }}>
+            <div style={{ width:"100%", height:60, position:"relative" }}>
+              <div title="Gepland" style={{ position:"absolute", bottom:0, left:0, right:0, height:hPlan+"%", background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:"2px 2px 0 0", boxSizing:"border-box" }}/>
+              {d.value > 0 && <div title="Werkelijk" style={{ position:"absolute", bottom:0, left:0, right:0, height:hAct+"%", background:col, borderRadius:"2px 2px 0 0", opacity:.85 }}/>}
+            </div>
+            <span style={{ fontSize:".58rem", color: d.current ? color : "var(--text3)", fontWeight: d.current ? 600 : 400 }}>{d.label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 // Main app
 export default function App() {
@@ -820,6 +842,72 @@ export default function App() {
       return { label:label, value:value, planned:planned, current: i===month };
     });
   }, [data.spaar, data.months, year, month]);
+
+  var GROUP_COLORS = useMemo(function() {
+    var map = {};
+    (data.groups||DEFAULT_GROUPS).forEach(function(g) {
+      var c = g.id === "samen_vast" ? "#6366f1" : g.id === "samen_var" ? "#f59e0b" : g.id === "dirk" ? "#2563eb" : "#db2777";
+      map[g.id] = c;
+    });
+    return map;
+  }, [data.groups]);
+
+  var yearlyGroupData = useMemo(function() {
+    var grps = data.groups || DEFAULT_GROUPS;
+    var months = MONTHS_S.map(function(label, i) {
+      var key = year + "-" + i;
+      var md = data.months[key];
+      var row = { label: label, current: i === month, groups: {} };
+      grps.forEach(function(g) { row.groups[g.id] = { planned:0, actual:0, hasActual:false }; });
+      if (md) {
+        var ps = md.posts || [];
+        var acts = md.actuals || {};
+        ps.forEach(function(p) {
+          if (!row.groups[p.group]) return;
+          row.groups[p.group].planned += p.planned || 0;
+          var a = acts[p.id];
+          if (a !== null && a !== undefined) {
+            row.groups[p.group].actual += a;
+            row.groups[p.group].hasActual = true;
+          }
+        });
+      }
+      return row;
+    });
+    return { groups: grps, months: months };
+  }, [data.months, data.groups, year, month]);
+
+  var patternData = useMemo(function() {
+    var grps = data.groups || DEFAULT_GROUPS;
+    var grpLabel = {};
+    grps.forEach(function(g){ grpLabel[g.id] = g.label; });
+    var postMap = {};
+    for (var m = 0; m < 12; m++) {
+      var key = year + "-" + m;
+      var md = data.months[key];
+      if (!md || !md.closed) continue;
+      var ps = md.posts || [];
+      var acts = md.actuals || {};
+      ps.forEach(function(p) {
+        var a = acts[p.id];
+        if (a === null || a === undefined) return;
+        if (!postMap[p.id]) postMap[p.id] = { label:p.label, group:p.group, groupLabel:grpLabel[p.group]||p.group, overCount:0, totalClosed:0, diffs:[] };
+        postMap[p.id].totalClosed++;
+        var diff = a - (p.planned || 0);
+        if (diff > Math.max(10, (p.planned||0)*0.1)) {
+          postMap[p.id].overCount++;
+          postMap[p.id].diffs.push(diff);
+        }
+      });
+    }
+    return Object.values(postMap)
+      .filter(function(p){ return p.overCount >= 2; })
+      .map(function(p) {
+        var avgOver = p.diffs.reduce(function(s,d){ return s+d; },0) / p.diffs.length;
+        return Object.assign({}, p, { avgOver: avgOver });
+      })
+      .sort(function(a,b){ return b.avgOver - a.avgOver; });
+  }, [data.months, data.groups, year]);
 
   // Import state
   var [importRows,  setImportRows]  = useState([]);
@@ -1597,6 +1685,70 @@ export default function App() {
                     );
                   })}
                 </div>
+              </Card>
+
+              <Card>
+                <Sec>Uitgaven per categorie — {year}</Sec>
+                {yearlyGroupData.groups.map(function(g) {
+                  var barData = yearlyGroupData.months.map(function(row) {
+                    var gd = row.groups[g.id] || { planned:0, actual:0, hasActual:false };
+                    return { label:row.label, value:gd.hasActual ? gd.actual : 0, planned:gd.planned, current:row.current };
+                  });
+                  var gColor = GROUP_COLORS[g.id] || "var(--dirk)";
+                  var hasData = barData.some(function(b){ return b.planned > 0 || b.value > 0; });
+                  if (!hasData) return null;
+                  return (
+                    <div key={g.id} style={{ marginBottom:"1.2rem" }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:".4rem", marginBottom:".5rem" }}>
+                        <div style={{ width:8, height:8, borderRadius:2, background:gColor, flexShrink:0 }}/>
+                        <span style={{ fontSize:".78rem", fontWeight:600, color:"var(--text2)" }}>{g.label}</span>
+                      </div>
+                      <GroupBarChart data={barData} color={gColor}/>
+                    </div>
+                  );
+                })}
+                <div style={{ display:"flex", gap:"1rem", marginTop:".5rem", fontSize:".72rem", color:"var(--text3)", flexWrap:"wrap" }}>
+                  {[["var(--surface2)","Gepland","1px solid var(--border)"],["var(--green)","Onder budget","none"],["var(--red)","Boven budget","none"]].map(function(arr) {
+                    return (
+                      <span key={arr[1]} style={{ display:"flex", alignItems:"center", gap:4 }}>
+                        <span style={{ width:8, height:12, borderRadius:2, background:arr[0], border:arr[2], display:"inline-block" }}/>
+                        {arr[1]}
+                      </span>
+                    );
+                  })}
+                </div>
+              </Card>
+
+              <Card>
+                <Sec>Aandachtspunten — {year}</Sec>
+                {patternData.length === 0 ? (
+                  <div style={{ display:"flex", alignItems:"center", gap:".5rem", padding:".75rem", background:"var(--green-l)", borderRadius:"var(--radius-sm)", border:"1px solid #bbf7d0" }}>
+                    <span style={{ fontSize:".9rem" }}>✓</span>
+                    <span style={{ fontSize:".82rem", color:"var(--text2)" }}>Geen structurele overschrijdingen gevonden dit jaar</span>
+                  </div>
+                ) : (
+                  <div>
+                    <div style={{ fontSize:".75rem", color:"var(--text3)", marginBottom:".75rem" }}>{patternData.length} post{patternData.length > 1 ? "s" : ""} regelmatig boven budget</div>
+                    {patternData.map(function(p) {
+                      var gColor = GROUP_COLORS[p.group] || "var(--dirk)";
+                      return (
+                        <div key={p.label+p.group} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:".6rem .75rem", marginBottom:".4rem", background:"var(--surface2)", borderRadius:"var(--radius-sm)", border:"1px solid var(--border2)" }}>
+                          <div>
+                            <div style={{ display:"flex", alignItems:"center", gap:".35rem" }}>
+                              <div style={{ width:7, height:7, borderRadius:"50%", background:gColor, flexShrink:0 }}/>
+                              <span style={{ fontSize:".84rem", fontWeight:500, color:"var(--text)" }}>{p.label}</span>
+                            </div>
+                            <div style={{ fontSize:".7rem", color:"var(--text3)", marginTop:".1rem", marginLeft:"1.05rem" }}>{p.groupLabel}</div>
+                          </div>
+                          <div style={{ textAlign:"right" }}>
+                            <div style={{ fontSize:".75rem", color:"var(--red)", fontWeight:600 }}>ø +{fmt(p.avgOver)}</div>
+                            <div style={{ fontSize:".68rem", color:"var(--text3)" }}>{p.overCount}/{p.totalClosed} maanden</div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </Card>
             </div>
           )}
