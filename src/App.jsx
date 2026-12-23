@@ -513,12 +513,10 @@ export default function App() {
       var closedMs = Object.keys(repaired.months || {})
         .filter(function(k){ return k.startsWith(y+"-") && repaired.months[k] && repaired.months[k].closed; })
         .map(function(k){ return parseInt(k.split("-")[1]); });
-      if (closedMs.length === 12) {
-        // Alle maanden afgesloten: spring naar januari volgend jaar
-        setYear(y + 1);
-        setMonth(0);
-      } else if (closedMs.length > 0) {
-        setMonth(Math.min(Math.max.apply(null, closedMs) + 1, 11));
+      if (closedMs.length > 0) {
+        var maxClosed = Math.max.apply(null, closedMs);
+        if (maxClosed === 11) { setYear(y + 1); setMonth(0); }
+        else { setMonth(maxClosed + 1); }
       }
     });
   }, []);
