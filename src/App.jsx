@@ -36,8 +36,8 @@ function memKeyLegacy(desc) {
 }
 
 // Users
-const DIRK    = { id:"dirk",    name:"Dirk",    color:"#2563eb", light:"#eff6ff", border:"#bfdbfe" };
-const SHELLEY = { id:"shelley", name:"Shelley", color:"#db2777", light:"#fdf2f8", border:"#fbcfe8" };
+const DIRK    = { id:"dirk",    name:"Dirk",    color:"var(--dirk)",    light:"var(--dirk-l)",    border:"var(--dirk-b)"    };
+const SHELLEY = { id:"shelley", name:"Shelley", color:"var(--shelley)", light:"var(--shelley-l)", border:"var(--shelley-b)" };
 const USERS   = [DIRK, SHELLEY];
 const MONTHS  = ["Januari","Februari","Maart","April","Mei","Juni","Juli","Augustus","September","Oktober","November","December"];
 const MONTHS_S = ["Jan","Feb","Mrt","Apr","Mei","Jun","Jul","Aug","Sep","Okt","Nov","Dec"];
@@ -321,9 +321,12 @@ var CSS_STR = [
   "--text:#1a1814;--text2:#6b6860;--text3:#a8a49c;",
   "--dirk:#2563eb;--dirk-l:#eff6ff;--dirk-b:#bfdbfe;",
   "--shelley:#db2777;--shelley-l:#fdf2f8;--shelley-b:#fbcfe8;",
-  "--green:#16a34a;--green-l:#f0fdf4;",
-  "--red:#dc2626;--red-l:#fef2f2;",
+  "--green:#16a34a;--green-l:#f0fdf4;--green-b:#bbf7d0;",
+  "--red:#dc2626;--red-l:#fef2f2;--red-b:#fecaca;",
   "--orange:#ea580c;--orange-l:#fff7ed;",
+  "--violet:#7c3aed;--violet-l:#ede9fe;--violet-b:#c4b5fd;",
+  "--amber:#92400e;--amber-l:#fffbeb;--amber-b:#fde68a;",
+  "--indigo:#6366f1;--gold:#f59e0b;",
   "--shadow:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);",
   "--shadow-md:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.05);",
   "--radius:12px;--radius-sm:8px;color-scheme:light;",
@@ -334,9 +337,12 @@ var CSS_STR = [
   "--text:#f0ede8;--text2:#9e9890;--text3:#68645c;",
   "--dirk:#60a5fa;--dirk-l:#172554;--dirk-b:#1e3a8a;",
   "--shelley:#f472b6;--shelley-l:#3b0a26;--shelley-b:#831843;",
-  "--green:#22c55e;--green-l:#052e16;",
-  "--red:#f87171;--red-l:#450a0a;",
+  "--green:#22c55e;--green-l:#052e16;--green-b:#166534;",
+  "--red:#f87171;--red-l:#450a0a;--red-b:#991b1b;",
   "--orange:#fb923c;--orange-l:#431407;",
+  "--violet:#a78bfa;--violet-l:#2e1065;--violet-b:#4c1d95;",
+  "--amber:#fcd34d;--amber-l:#3d2000;--amber-b:#78350f;",
+  "--indigo:#818cf8;--gold:#fbbf24;",
   "--shadow:0 1px 3px rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.2);",
   "--shadow-md:0 4px 12px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.2);",
   "color-scheme:dark;",
@@ -347,9 +353,12 @@ var CSS_STR = [
   "--text:#f0ede8;--text2:#9e9890;--text3:#68645c;",
   "--dirk:#60a5fa;--dirk-l:#172554;--dirk-b:#1e3a8a;",
   "--shelley:#f472b6;--shelley-l:#3b0a26;--shelley-b:#831843;",
-  "--green:#22c55e;--green-l:#052e16;",
-  "--red:#f87171;--red-l:#450a0a;",
+  "--green:#22c55e;--green-l:#052e16;--green-b:#166534;",
+  "--red:#f87171;--red-l:#450a0a;--red-b:#991b1b;",
   "--orange:#fb923c;--orange-l:#431407;",
+  "--violet:#a78bfa;--violet-l:#2e1065;--violet-b:#4c1d95;",
+  "--amber:#fcd34d;--amber-l:#3d2000;--amber-b:#78350f;",
+  "--indigo:#818cf8;--gold:#fbbf24;",
   "--shadow:0 1px 3px rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.2);",
   "--shadow-md:0 4px 12px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.2);",
   "color-scheme:dark;",
@@ -403,7 +412,7 @@ function DiffBadge({ planned, actual, invert }) {
   if (Math.abs(d) < 0.01) return <span style={{ color:"var(--text3)", fontSize:".8rem" }}>ok</span>;
   var bad = invert ? d < 0 : d > 0;
   return (
-    <span className="badge" style={{ color: bad ? "var(--red)" : "var(--green)", background: bad ? "var(--red-l)" : "var(--green-l)", border: "1px solid " + (bad ? "#fecaca" : "#bbf7d0") }}>
+    <span className="badge" style={{ color: bad ? "var(--red)" : "var(--green)", background: bad ? "var(--red-l)" : "var(--green-l)", border: "1px solid " + (bad ? "var(--red-b)" : "var(--green-b)") }}>
       {_privacy.mode ? "•••" : (d > 0 ? "+" : "-")+fmt(Math.abs(d))}
     </span>
   );
@@ -412,7 +421,7 @@ function Bar({ value, max, color, height }) {
   var pct = max > 0 ? Math.min(value / max, 1) : 0;
   return (
     <div style={{ background:"var(--surface2)", borderRadius:999, height:height||6, overflow:"hidden" }}>
-      <div style={{ width:(pct*100)+"%", height:"100%", background:color||"#2563eb", borderRadius:999, transition:"width .4s ease" }}/>
+      <div style={{ width:(pct*100)+"%", height:"100%", background:color||"var(--dirk)", borderRadius:999, transition:"width .4s ease" }}/>
     </div>
   );
 }
@@ -482,7 +491,7 @@ function BarChart({ data }) {
       {data.map(function(d) {
         var hAct  = max > 0 ? Math.max((d.value / max) * 100, d.value > 0 ? 2 : 0) : 0;
         var hPlan = max > 0 ? Math.max(((d.planned||0) / max) * 100, (d.planned||0) > 0 ? 2 : 0) : 0;
-        var col   = d.current ? "var(--dirk)" : d.value >= (d.planned||0) ? "var(--green)" : "#d4d0c8";
+        var col   = d.current ? "var(--dirk)" : d.value >= (d.planned||0) ? "var(--green)" : "var(--border2)";
         var bdr   = d.current ? "0 0 0 2px var(--dirk-b)" : "none";
         return (
           <div key={d.label} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", gap:3 }}>
@@ -877,7 +886,7 @@ export default function App() {
   var GROUP_COLORS = useMemo(function() {
     var map = {};
     (data.groups||DEFAULT_GROUPS).forEach(function(g) {
-      var c = g.id === "samen_vast" ? "#6366f1" : g.id === "samen_var" ? "#f59e0b" : g.id === "dirk" ? "#2563eb" : "#db2777";
+      var c = g.id === "samen_vast" ? "var(--indigo)" : g.id === "samen_var" ? "var(--gold)" : g.id === "dirk" ? "var(--dirk)" : "var(--shelley)";
       map[g.id] = c;
     });
     return map;
@@ -1136,7 +1145,7 @@ export default function App() {
   var groups = data.groups || DEFAULT_GROUPS;
 
   if (!loaded) {
-    return <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:"100vh", fontFamily:"sans-serif", color:"#6b6860" }}>Laden...</div>;
+    return <div style={{ display:"flex", alignItems:"center", justifyContent:"center", height:"100vh", fontFamily:"sans-serif", color:"var(--text2)", background:"var(--bg)" }}>Laden...</div>;
   }
 
   // Shared style objects
@@ -1144,7 +1153,7 @@ export default function App() {
   var inpFull = Object.assign({}, inpBase, { width:"100%" });
   var inpRight = Object.assign({}, inpBase, { textAlign:"right", width:88, inputMode:"decimal" });
   var colHead = { fontSize:".62rem", fontWeight:600, letterSpacing:".08em", color:"var(--text3)" };
-  var primaryBtn = { background:"var(--dirk)", border:"none", borderRadius:"var(--radius-sm)", padding:".5rem 1.25rem", fontSize:".84rem", color:"white", cursor:"pointer", fontWeight:600, fontFamily:"inherit" };
+  var primaryBtn = { background:"var(--dirk)", border:"none", borderRadius:"var(--radius-sm)", padding:".5rem 1.25rem", fontSize:".84rem", color:"var(--bg)", cursor:"pointer", fontWeight:600, fontFamily:"inherit" };
   var ghostBtn   = { border:"1px solid var(--border2)", background:"var(--surface)", borderRadius:"var(--radius-sm)", padding:".5rem 1rem", fontSize:".82rem", cursor:"pointer", color:"var(--text2)", fontFamily:"inherit" };
   var addBtn     = { marginTop:".5rem", border:"1px dashed var(--border2)", background:"transparent", borderRadius:"var(--radius-sm)", padding:".35rem .75rem", fontSize:".78rem", color:"var(--text3)", cursor:"pointer", width:"100%", fontFamily:"inherit" };
   var delBtn     = { background:"none", border:"none", color:"var(--text3)", cursor:"pointer", fontSize:".9rem", borderRadius:6, padding:"6px 8px", minWidth:36, minHeight:36, display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"inherit", WebkitTapHighlightColor:"transparent" };
@@ -1155,7 +1164,7 @@ export default function App() {
       <div style={{ fontFamily:"DM Sans,sans-serif", background:"var(--bg)", minHeight:"100vh", color:"var(--text)" }}>
 
         {notif && (
-          <div className="fade-in" style={{ position:"fixed", top:16, right:16, background:"var(--text)", color:"white", borderRadius:10, padding:".6rem 1.1rem", fontSize:".82rem", fontWeight:500, zIndex:9999, boxShadow:"var(--shadow-md)" }}>
+          <div className="fade-in" style={{ position:"fixed", top:16, right:16, background:"var(--text)", color:"var(--bg)", borderRadius:10, padding:".6rem 1.1rem", fontSize:".82rem", fontWeight:500, zIndex:9999, boxShadow:"var(--shadow-md)" }}>
             {notif}
           </div>
         )}
@@ -1177,7 +1186,7 @@ export default function App() {
               <div style={{ fontSize:".82rem", color:"var(--text2)", marginBottom:".5rem" }}>Code van ander apparaat invoeren:</div>
               <div style={{ display:"flex", gap:".5rem" }}>
                 <input value={syncInput} onChange={function(e){ setSyncInput(e.target.value); }} placeholder="Plak hier de sync code" style={{ flex:1, fontFamily:"monospace", fontSize:".8rem", background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:6, padding:".45rem .6rem", color:"var(--text)" }}/>
-                <button onClick={function(){ applySyncCode(syncInput); }} disabled={!syncInput.trim()} style={{ background:"var(--dirk)", color:"white", border:"none", borderRadius:6, cursor:"pointer", padding:".45rem .9rem", fontSize:".82rem", fontFamily:"inherit", fontWeight:600, opacity: syncInput.trim() ? 1 : .45 }}>Koppelen</button>
+                <button onClick={function(){ applySyncCode(syncInput); }} disabled={!syncInput.trim()} style={{ background:"var(--dirk)", color:"var(--bg)", border:"none", borderRadius:6, cursor:"pointer", padding:".45rem .9rem", fontSize:".82rem", fontFamily:"inherit", fontWeight:600, opacity: syncInput.trim() ? 1 : .45 }}>Koppelen</button>
               </div>
             </div>
           </div>
@@ -1284,7 +1293,7 @@ export default function App() {
                 var isClosed = isMonthClosed(year, i) && i !== effectiveMonth;
                 return (
                   <button key={i} onClick={function(){ setMonth(i); }}
-                    style={{ padding:".35rem .65rem", minHeight:32, borderRadius:6, border:"1px solid", borderColor: month===i ? "var(--dirk)" : (isClosed ? "#bbf7d0" : "var(--border)"), background: month===i ? "var(--dirk-l)" : (isClosed ? "var(--green-l)" : "transparent"), color: month===i ? "var(--dirk)" : (isClosed ? "#16a34a" : "var(--text3)"), cursor:"pointer", fontSize:".72rem", fontWeight: month===i ? 600 : (isClosed ? 500 : 400), fontFamily:"inherit", WebkitTapHighlightColor:"transparent" }}>
+                    style={{ padding:".35rem .65rem", minHeight:32, borderRadius:6, border:"1px solid", borderColor: month===i ? "var(--dirk)" : (isClosed ? "var(--green-b)" : "var(--border)"), background: month===i ? "var(--dirk-l)" : (isClosed ? "var(--green-l)" : "transparent"), color: month===i ? "var(--dirk)" : (isClosed ? "var(--green)" : "var(--text3)"), cursor:"pointer", fontSize:".72rem", fontWeight: month===i ? 600 : (isClosed ? 500 : 400), fontFamily:"inherit", WebkitTapHighlightColor:"transparent" }}>
                     {m}
                   </button>
                 );
@@ -1297,7 +1306,7 @@ export default function App() {
                 { l:"Lasten samen", v:sV+sR,   c:"var(--red)",    bg:"var(--red-l)"    },
                 { l:"Vrij Dirk",    v:availD,  c:DIRK.color,      bg:DIRK.light        },
                 { l:"Vrij Shelley", v:availS,  c:SHELLEY.color,   bg:SHELLEY.light     },
-                { l:"Sparen",      v:totSpaar,c:"#7c3aed",       bg:"#f5f3ff"         },
+                { l:"Sparen",      v:totSpaar,c:"var(--violet)", bg:"var(--violet-l)" },
               ].map(function(item, idx) {
                 return (
                   <div key={item.l} className={"kpi-"+(idx+1)} style={{ background:item.bg, borderRadius:"var(--radius-sm)", padding:".6rem .75rem", border:"1px solid "+item.c+"22" }}>
@@ -1412,7 +1421,7 @@ export default function App() {
                 );
               })}
 
-              <div style={{ padding:".85rem 1.1rem", background:"#fafaf8", border:"1px solid var(--border)", borderRadius:"var(--radius-sm)", fontSize:".82rem", color:"var(--text2)" }}>
+              <div style={{ padding:".85rem 1.1rem", background:"var(--surface2)", border:"1px solid var(--border)", borderRadius:"var(--radius-sm)", fontSize:".82rem", color:"var(--text2)" }}>
                 Klaar? Ga naar{" "}
                 <button onClick={function(){ setTab("sparen"); }} style={{ border:"none", background:"none", color:"var(--dirk)", cursor:"pointer", fontSize:".82rem", fontWeight:600, padding:0, fontFamily:"inherit", textDecoration:"underline" }}>
                   Sparen &amp; Beleggen
@@ -1449,7 +1458,7 @@ export default function App() {
                       {p.owner === "samen"
                         ? <span style={{ fontSize:".75rem", color:"var(--text3)", padding:".3rem 0" }}>Samen</span>
                         : <select value={p.owner} onChange={function(e){ updateSpaar(p.id,"owner",e.target.value); }}
-                            style={{ border:"1px solid var(--border2)", borderRadius:6, padding:".3rem .4rem", fontSize:".78rem", color: u ? u.color : "inherit", background: u ? u.light : "white", fontFamily:"inherit", outline:"none" }}>
+                            style={{ border:"1px solid var(--border2)", borderRadius:6, padding:".3rem .4rem", fontSize:".78rem", color: u ? u.color : "inherit", background: u ? u.light : "var(--surface)", fontFamily:"inherit", outline:"none" }}>
                             <option value="dirk">Dirk</option>
                             <option value="shelley">Shelley</option>
                           </select>
@@ -1487,7 +1496,7 @@ export default function App() {
                       style={{ padding:".3rem .25rem", marginBottom:".15rem", opacity: dragSpaarId===p.id?.4:1, borderTop: isOver?"2px solid var(--dirk)":"2px solid transparent", cursor:"grab" }}>
                       <input value={p.label} onChange={function(e){ updateSpaar(p.id,"label",e.target.value); }} style={Object.assign({},inpFull,{border:"none",background:"transparent",fontSize:".85rem",cursor:"text"})}/>
                       <select value={p.owner} onChange={function(e){ updateSpaar(p.id,"owner",e.target.value); }}
-                        style={{ border:"1px solid var(--border2)", borderRadius:6, padding:".3rem .4rem", fontSize:".78rem", color: u ? u.color : "inherit", background: u ? u.light : "white", fontFamily:"inherit", outline:"none" }}>
+                        style={{ border:"1px solid var(--border2)", borderRadius:6, padding:".3rem .4rem", fontSize:".78rem", color: u ? u.color : "inherit", background: u ? u.light : "var(--surface)", fontFamily:"inherit", outline:"none" }}>
                         <option value="dirk">Dirk</option>
                         <option value="shelley">Shelley</option>
                       </select>
@@ -1509,7 +1518,7 @@ export default function App() {
               <Card>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:".85rem" }}>
                   <Sec>Beleggen</Sec>
-                  <span style={{ fontSize:".82rem", fontWeight:600, color:"#7c3aed" }}>{fmt(totBeleg)}</span>
+                  <span style={{ fontSize:".82rem", fontWeight:600, color:"var(--violet)" }}>{fmt(totBeleg)}</span>
                 </div>
                 <div className="spaar-row" style={{ paddingBottom:".4rem", borderBottom:"1px solid var(--border)", marginBottom:".5rem" }}>
                   {["Naam","Persoon","Bedrag",""].map(function(h,i){ return <span key={i} style={Object.assign({},colHead,{textAlign:i===2?"right":"left"})}>{h.toUpperCase()}</span>; })}
@@ -1520,28 +1529,28 @@ export default function App() {
                   return (
                     <div key={p.id} className="spaar-row row-hover"
                       draggable onDragStart={function(e){ handleSpaarDragStart(e,p.id); }} onDragOver={function(e){ handleSpaarDragOver(e,p.id); }} onDrop={function(e){ handleSpaarDrop(e,p.id); }} onDragEnd={handleSpaarDragEnd}
-                      style={{ padding:".3rem .25rem", marginBottom:".15rem", opacity: dragSpaarId===p.id?.4:1, borderTop: isOver?"2px solid #7c3aed":"2px solid transparent", cursor:"grab" }}>
+                      style={{ padding:".3rem .25rem", marginBottom:".15rem", opacity: dragSpaarId===p.id?.4:1, borderTop: isOver?"2px solid var(--violet)":"2px solid transparent", cursor:"grab" }}>
                       <input value={p.label} onChange={function(e){ updateSpaar(p.id,"label",e.target.value); }} style={Object.assign({},inpFull,{border:"none",background:"transparent",fontSize:".85rem",cursor:"text"})}/>
                       <select value={p.owner} onChange={function(e){ updateSpaar(p.id,"owner",e.target.value); }}
-                        style={{ border:"1px solid var(--border2)", borderRadius:6, padding:".3rem .4rem", fontSize:".78rem", color: u ? u.color : "inherit", background: u ? u.light : "white", fontFamily:"inherit", outline:"none" }}>
+                        style={{ border:"1px solid var(--border2)", borderRadius:6, padding:".3rem .4rem", fontSize:".78rem", color: u ? u.color : "inherit", background: u ? u.light : "var(--surface)", fontFamily:"inherit", outline:"none" }}>
                         <option value="dirk">Dirk</option>
                         <option value="shelley">Shelley</option>
                       </select>
-                      <NumInput value={p.planned||""} onChange={function(v){ updateSpaar(p.id,"planned",v); }} placeholder="0" accentColor="#7c3aed"/>
+                      <NumInput value={p.planned||""} onChange={function(v){ updateSpaar(p.id,"planned",v); }} placeholder="0" accentColor="var(--violet)"/>
                       <button style={delBtn} onClick={function(){ saveSpaar(spaarMonth.filter(function(x){ return x.id!==p.id; })); }}
                         onMouseEnter={function(e){ e.target.style.color="var(--red)"; e.target.style.background="var(--red-l)"; }}
                         onMouseLeave={function(e){ e.target.style.color="var(--text3)"; e.target.style.background="none"; }}>✕</button>
                     </div>
                   );
                 })}
-                <button style={Object.assign({},addBtn,{borderColor:"#ddd6fe",color:"#7c3aed"})} onClick={function(){ saveSpaar([...spaarMonth,{id:newId(),owner:"dirk",label:"Nieuwe belegging",planned:0,actual:null,type:"beleggen"}]); }}
-                  onMouseEnter={function(e){ e.target.style.borderColor="#7c3aed"; e.target.style.color="#7c3aed"; }}
-                  onMouseLeave={function(e){ e.target.style.borderColor="#ddd6fe"; e.target.style.color="#7c3aed"; }}>
+                <button style={Object.assign({},addBtn,{borderColor:"var(--violet-b)",color:"var(--violet)"})} onClick={function(){ saveSpaar([...spaarMonth,{id:newId(),owner:"dirk",label:"Nieuwe belegging",planned:0,actual:null,type:"beleggen"}]); }}
+                  onMouseEnter={function(e){ e.target.style.borderColor="var(--violet)"; e.target.style.color="var(--violet)"; }}
+                  onMouseLeave={function(e){ e.target.style.borderColor="var(--violet-b)"; e.target.style.color="var(--violet)"; }}>
                   + Belegging toevoegen
                 </button>
                 <div style={{ marginTop:"1rem", paddingTop:".75rem", borderTop:"1px solid var(--border)", display:"flex", justifyContent:"space-between", fontSize:".84rem" }}>
                   <span style={{ color:"var(--text2)" }}>Totaal verdeeld</span>
-                  <span style={{ fontWeight:600, color:"#7c3aed" }}>{fmt(totSpaar)}</span>
+                  <span style={{ fontWeight:600, color:"var(--violet)" }}>{fmt(totSpaar)}</span>
                 </div>
               </Card>
 
@@ -1643,7 +1652,7 @@ export default function App() {
                       {["sparen","beleggen"].map(function(typeKey) {
                         var typePots = spaarMonth.filter(function(p){ return p.owner===uid && (typeKey==="beleggen" ? p.type==="beleggen" : p.type !== "beleggen"); });
                         if (!typePots.length) return null;
-                        var typeColor = typeKey === "beleggen" ? "#7c3aed" : u.color;
+                        var typeColor = typeKey === "beleggen" ? "var(--violet)" : u.color;
                         return (
                           <div key={typeKey}>
                             <div style={{ fontSize:".68rem", color:"var(--text3)", margin:".5rem 0 .2rem", fontWeight:600, letterSpacing:".06em" }}>{typeKey === "beleggen" ? "BELEGGEN" : "SPAREN"}</div>
@@ -1675,7 +1684,7 @@ export default function App() {
                 </div>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:".5rem" }}>
                   <span style={{ fontSize:".82rem", color:"var(--text2)" }}>Beleggen</span>
-                  <span style={{ fontWeight:600, color:"#7c3aed", fontSize:".82rem" }}>{fmt(totBeleg)}</span>
+                  <span style={{ fontWeight:600, color:"var(--violet)", fontSize:".82rem" }}>{fmt(totBeleg)}</span>
                 </div>
                 <div style={{ borderTop:"1px solid var(--border)", paddingTop:".4rem", display:"flex", justifyContent:"space-between", marginBottom:".5rem" }}>
                   <span style={{ fontSize:".84rem", color:"var(--text2)" }}>Totaal gepland</span>
@@ -1710,7 +1719,7 @@ export default function App() {
                     <span style={{ width:8, height:12, borderRadius:2, background:"var(--surface2)", border:"1px solid var(--border)", display:"inline-block" }}/>
                     Gepland
                   </span>
-                  {[["var(--dirk)","Deze maand"],["var(--green)","Doel gehaald"],["#d4d0c8","Onder doel"]].map(function(pair) {
+                  {[["var(--dirk)","Deze maand"],["var(--green)","Doel gehaald"],["var(--border2)","Onder doel"]].map(function(pair) {
                     return (
                       <span key={pair[1]} style={{ display:"flex", alignItems:"center", gap:4 }}>
                         <span style={{ width:8, height:12, borderRadius:2, background:pair[0], display:"inline-block" }}/>
@@ -1756,7 +1765,7 @@ export default function App() {
               <Card>
                 <Sec>Aandachtspunten — {year}</Sec>
                 {patternData.length === 0 ? (
-                  <div style={{ display:"flex", alignItems:"center", gap:".5rem", padding:".75rem", background:"var(--green-l)", borderRadius:"var(--radius-sm)", border:"1px solid #bbf7d0" }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:".5rem", padding:".75rem", background:"var(--green-l)", borderRadius:"var(--radius-sm)", border:"1px solid var(--green-b)" }}>
                     <span style={{ fontSize:".9rem" }}>✓</span>
                     <span style={{ fontSize:".82rem", color:"var(--text2)" }}>Geen structurele overschrijdingen gevonden dit jaar</span>
                   </div>
@@ -1794,7 +1803,7 @@ export default function App() {
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:".85rem" }}>
                   <Sec>Bankimport - Rabobank CSV</Sec>
                   {Object.keys(memory).length > 0 && (
-                    <span className="badge" style={{ color:"var(--green)", background:"var(--green-l)", border:"1px solid #bbf7d0", cursor:"default" }}
+                    <span className="badge" style={{ color:"var(--green)", background:"var(--green-l)", border:"1px solid var(--green-b)", cursor:"default" }}
                       title="Geleerde patronen worden automatisch herkend bij volgende import">
                       {Object.keys(memory).length} patronen geleerd
                     </span>
@@ -1802,7 +1811,7 @@ export default function App() {
                 </div>
 
                 <div style={{ flexWrap:"wrap", gap:".5rem", marginBottom:"1rem", display:"flex" }}>
-                  {[["samen","Gezamenlijk","#16a34a","var(--green-l)","#bbf7d0"],[DIRK.id,"Dirk",DIRK.color,DIRK.light,DIRK.border],[SHELLEY.id,"Shelley",SHELLEY.color,SHELLEY.light,SHELLEY.border]].map(function(arr) {
+                  {[["samen","Gezamenlijk","var(--green)","var(--green-l)","var(--green-b)"],[DIRK.id,"Dirk",DIRK.color,DIRK.light,DIRK.border],[SHELLEY.id,"Shelley",SHELLEY.color,SHELLEY.light,SHELLEY.border]].map(function(arr) {
                     var id=arr[0], label=arr[1], col=arr[2], bg=arr[3], brd=arr[4];
                     return (
                       <button key={id} onClick={function(){ setImportAcct(id); if(importStep!=="preview") setImportStep("idle"); }}
@@ -1859,7 +1868,7 @@ export default function App() {
                             <span style={{ fontWeight:700, color:"var(--red)", fontSize:".88rem", flexShrink:0 }}>{fmt(r.amount)}</span>
                           </div>
                           <div style={{ display:"flex", gap:".4rem", flexWrap:"wrap", alignItems:"center" }}>
-                            {[["overslaan","Overslaan","var(--text3)","var(--surface2)","var(--border2)"],["categoriseren","AI categoriseert","var(--dirk)","var(--dirk-l)","var(--dirk-b)"],["handmatig","Handmatig kiezen","#7c3aed","#f5f3ff","#ddd6fe"]].map(function(arr) {
+                            {[["overslaan","Overslaan","var(--text3)","var(--surface2)","var(--border2)"],["categoriseren","AI categoriseert","var(--dirk)","var(--dirk-l)","var(--dirk-b)"],["handmatig","Handmatig kiezen","var(--violet)","var(--violet-l)","var(--violet-b)"]].map(function(arr) {
                               var val=arr[0], label=arr[1], col=arr[2], bg=arr[3], brd=arr[4];
                               var active = r.triageDecision === val;
                               return (
@@ -1928,8 +1937,8 @@ export default function App() {
                                       <div style={{ flex:1, minWidth:0 }}>
                                         <div style={{ fontSize:".77rem", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
                                           {r.desc}
-                                          {r._fromMemory && <span className="badge" style={{ marginLeft:4, color:"var(--green)", background:"var(--green-l)", border:"1px solid #bbf7d0", fontSize:".6rem" }}>geleerd</span>}
-                                          {r._fromAI && <span className="badge" style={{ marginLeft:4, color:"#7c3aed", background:"#ede9fe", border:"1px solid #c4b5fd", fontSize:".6rem" }}>AI</span>}
+                                          {r._fromMemory && <span className="badge" style={{ marginLeft:4, color:"var(--green)", background:"var(--green-l)", border:"1px solid var(--green-b)", fontSize:".6rem" }}>geleerd</span>}
+                                          {r._fromAI && <span className="badge" style={{ marginLeft:4, color:"var(--violet)", background:"var(--violet-l)", border:"1px solid var(--violet-b)", fontSize:".6rem" }}>AI</span>}
                                         </div>
                                         <div style={{ fontSize:".65rem", color:"var(--text3)" }}>{r.date}</div>
                                       </div>
@@ -1959,9 +1968,9 @@ export default function App() {
                             <span style={{ textAlign:"right", color:"var(--text2)" }}>{fmt(totalCat)}</span>
                             <span style={{ textAlign:"right", fontWeight:700 }}>{fmt(totalIn)}</span>
                             {totalUnkn > 0 && <>
-                              <span style={{ color:"#92400e", marginTop:2 }}>Niet ingedeeld</span>
+                              <span style={{ color:"var(--amber)", marginTop:2 }}>Niet ingedeeld</span>
                               <span/>
-                              <span style={{ textAlign:"right", color:"#92400e", fontWeight:600 }}>-{fmt(totalUnkn)}</span>
+                              <span style={{ textAlign:"right", color:"var(--amber)", fontWeight:600 }}>-{fmt(totalUnkn)}</span>
                             </>}
                           </div>
                         );
@@ -1972,22 +1981,22 @@ export default function App() {
                       if (!unknown.length) return null;
                       var unknownTotal = unknown.reduce(function(s,r){ return s+r.amount; }, 0);
                       return (
-                        <div style={{ marginBottom:".85rem", border:"1px solid #fde68a", borderRadius:"var(--radius-sm)", background:"#fffbeb" }}>
-                          <div style={{ padding:".5rem .85rem", borderBottom:"1px solid #fde68a", fontSize:".78rem", fontWeight:600, color:"#92400e", display:"flex", justifyContent:"space-between" }}>
+                        <div style={{ marginBottom:".85rem", border:"1px solid var(--amber-b)", borderRadius:"var(--radius-sm)", background:"var(--amber-l)" }}>
+                          <div style={{ padding:".5rem .85rem", borderBottom:"1px solid var(--amber-b)", fontSize:".78rem", fontWeight:600, color:"var(--amber)", display:"flex", justifyContent:"space-between" }}>
                             <span>{unknown.length} transactie{unknown.length > 1 ? "s" : ""} niet ingedeeld</span>
                             <span>{fmt(unknownTotal)}</span>
                           </div>
                           {unknown.map(function(r) {
                             var globalIdx = importRows.findIndex(function(x){ return x.id===r.id; });
                             return (
-                              <div key={r.id} style={{ display:"flex", alignItems:"center", gap:".5rem", padding:".45rem .85rem", borderBottom:"1px solid #fde68a" }}>
+                              <div key={r.id} style={{ display:"flex", alignItems:"center", gap:".5rem", padding:".45rem .85rem", borderBottom:"1px solid var(--amber-b)" }}>
                                 <div style={{ flex:1, minWidth:0 }}>
                                   <div style={{ fontSize:".79rem", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.desc}</div>
-                                  <div style={{ fontSize:".65rem", color:"#92400e" }}>{r.date}</div>
+                                  <div style={{ fontSize:".65rem", color:"var(--amber)" }}>{r.date}</div>
                                 </div>
                                 <select value={r.assignedId}
                                   onChange={function(e){ var v=e.target.value; setImportRows(function(rs){ return rs.map(function(x,j){ return j===globalIdx?Object.assign({},x,{assignedId:v}):x; }); }); }}
-                                  style={{ border:"1px solid #fcd34d", borderRadius:6, padding:".28rem .4rem", fontSize:".72rem", fontFamily:"inherit", background:"white", maxWidth:130 }}>
+                                  style={{ border:"1px solid var(--amber-b)", borderRadius:6, padding:".28rem .4rem", fontSize:".72rem", fontFamily:"inherit", background:"var(--surface)", color:"var(--text)", maxWidth:130 }}>
                                   <option value="__onbekend__">Kies post...</option>
                                   <option value="__overige__">Overige (eenmalig)</option>
                                   {acctPosts.map(function(p){ return <option key={p.id} value={p.id}>{p.label}</option>; })}
@@ -2105,11 +2114,11 @@ export default function App() {
                   var pos     = diff > 0;
                   return (
                     <div style={{ display:"grid", gridTemplateColumns:"1fr 88px 96px 80px", gap:"0 .5rem", alignItems:"center" }}>
-                      <span style={{ fontWeight:700, fontSize:".95rem", color:"white" }}>Totaal uitgegaan</span>
-                      <span style={{ textAlign:"right", fontSize:".88rem", color:"rgba(255,255,255,.5)", fontWeight:500 }}>{fmt(allPlan)}</span>
-                      <span style={{ textAlign:"right", fontSize:".95rem", fontWeight:700, color:"white" }}>{fmt(allAct)}</span>
+                      <span style={{ fontWeight:700, fontSize:".95rem", color:"var(--bg)" }}>Totaal uitgegaan</span>
+                      <span style={{ textAlign:"right", fontSize:".88rem", color:"var(--text3)", fontWeight:500 }}>{fmt(allPlan)}</span>
+                      <span style={{ textAlign:"right", fontSize:".95rem", fontWeight:700, color:"var(--bg)" }}>{fmt(allAct)}</span>
                       <div style={{ display:"flex", justifyContent:"flex-end" }}>
-                        <span className="badge" style={{ color: pos?"#fca5a5":"#86efac", background: pos?"rgba(239,68,68,.2)":"rgba(34,197,94,.2)", border: "1px solid "+(pos?"rgba(239,68,68,.3)":"rgba(34,197,94,.3)"), fontSize:".8rem", fontWeight:700 }}>
+                        <span className="badge" style={{ color: pos?"var(--red)":"var(--green)", background: pos?"var(--red-l)":"var(--green-l)", border: "1px solid "+(pos?"var(--red-b)":"var(--green-b)"), fontSize:".8rem", fontWeight:700 }}>
                           {Math.abs(diff)<0.01 ? "ok" : _privacy.mode ? "•••" : (pos?"+":"-")+fmt(Math.abs(diff))}
                         </span>
                       </div>
@@ -2119,12 +2128,12 @@ export default function App() {
               </Card>
 
               {monthData.closed ? (
-                <div style={{ textAlign:"center", marginTop:"1.25rem", padding:".75rem 1rem", background:"var(--green-l)", border:"1px solid #bbf7d0", borderRadius:"var(--radius-sm)" }}>
-                  <span style={{ fontSize:".84rem", color:"#16a34a", fontWeight:600 }}>Maand afgesloten</span>
+                <div style={{ textAlign:"center", marginTop:"1.25rem", padding:".75rem 1rem", background:"var(--green-l)", border:"1px solid var(--green-b)", borderRadius:"var(--radius-sm)" }}>
+                  <span style={{ fontSize:".84rem", color:"var(--green)", fontWeight:600 }}>Maand afgesloten</span>
                 </div>
               ) : (
                 <div style={{ textAlign:"center", marginTop:"1.25rem" }}>
-                  <button onClick={closeCurrentMonth} style={{ background:"#16a34a", border:"none", borderRadius:"var(--radius-sm)", padding:".55rem 1.5rem", fontSize:".84rem", color:"white", cursor:"pointer", fontWeight:600, fontFamily:"inherit" }}>
+                  <button onClick={closeCurrentMonth} style={{ background:"var(--green)", border:"none", borderRadius:"var(--radius-sm)", padding:".55rem 1.5rem", fontSize:".84rem", color:"var(--bg)", cursor:"pointer", fontWeight:600, fontFamily:"inherit" }}>
                     Maand afsluiten
                   </button>
                   <div style={{ fontSize:".72rem", color:"var(--text3)", marginTop:".4rem" }}>Volgende maand zie je een terugblik op de afwijkingen</div>
