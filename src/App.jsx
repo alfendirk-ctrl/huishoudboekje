@@ -478,7 +478,7 @@ export default function App() {
   var now = new Date();
   var effectiveMonth = now.getDate() >= 25 ? Math.min(now.getMonth() + 1, 11) : now.getMonth();
   var [month, setMonth]   = useState(effectiveMonth);
-  var [year]              = useState(now.getFullYear());
+  var [year,  setYear]    = useState(now.getFullYear());
   var [tab,   setTab]     = useState("plan");
   var [notif, setNotif]   = useState("");
   var [privacyMode, setPrivacyMode] = useState(false);
@@ -508,14 +508,17 @@ export default function App() {
       setMemory(results[1]);
       setLoaded(true);
       if (repaired !== raw) saveShared(repaired); // eenmalig gecorrigeerde data terugschrijven
-      // Start op eerste niet-afgesloten maand van dit jaar
+      // Start op eerste niet-afgesloten maand (over jaargrenzen heen)
       var y = now.getFullYear();
       var closedMs = Object.keys(repaired.months || {})
         .filter(function(k){ return k.startsWith(y+"-") && repaired.months[k] && repaired.months[k].closed; })
         .map(function(k){ return parseInt(k.split("-")[1]); });
-      if (closedMs.length > 0) {
-        var next = Math.min(Math.max.apply(null, closedMs) + 1, 11);
-        setMonth(next);
+      if (closedMs.length === 12) {
+        // Alle maanden afgesloten: spring naar januari volgend jaar
+        setYear(y + 1);
+        setMonth(0);
+      } else if (closedMs.length > 0) {
+        setMonth(Math.min(Math.max.apply(null, closedMs) + 1, 11));
       }
     });
   }, []);
@@ -634,7 +637,8 @@ export default function App() {
       return { id:p.id, label:p.label, planned:p.planned||0, actual:a, diff:a-(p.planned||0) };
     }).sort(function(a,b){ return Math.abs(b.diff)-Math.abs(a.diff); });
     notify("Maand afgesloten");
-    setMonth(function(m){ return Math.min(m + 1, 11); });
+    if (month === 11) { setYear(function(y){ return y + 1; }); setMonth(0); }
+    else { setMonth(function(m){ return m + 1; }); }
     if (diffs.length > 0) {
       var initChecked = {};
       diffs.forEach(function(d){ initChecked[d.id] = true; });
@@ -1116,6 +1120,7 @@ export default function App() {
                   setReviewPopup(null);
                   setTab("plan");
                   setMonth(nextM);
+                  if (nextY !== year) setYear(nextY);
                   notify("Budget bijgesteld voor " + MONTHS[nextM]);
                 }}>Aanpassen &amp; volgende maand</button>
               </div>
@@ -1146,6 +1151,12 @@ export default function App() {
                 <span className="badge" style={{ color:DIRK.color,    background:DIRK.light,    border:"1px solid "+DIRK.border    }}>D {Math.round(ratioD*100)}%</span>
                 <span className="badge" style={{ color:SHELLEY.color, background:SHELLEY.light, border:"1px solid "+SHELLEY.border }}>S {Math.round(ratioS*100)}%</span>
               </div>
+            </div>
+
+            <div style={{ display:"flex", alignItems:"center", gap:".5rem", paddingBottom:".4rem" }}>
+              <button onClick={function(){ setYear(function(y){ return y-1; }); setMonth(11); }} style={{ background:"none", border:"none", cursor:"pointer", fontSize:"1.1rem", color:"var(--text3)", padding:"0 .2rem", fontFamily:"inherit", lineHeight:1 }}>‹</button>
+              <span style={{ fontWeight:600, fontSize:".85rem", color:"var(--text2)", minWidth:"2.8rem", textAlign:"center" }}>{year}</span>
+              <button onClick={function(){ setYear(function(y){ return y+1; }); setMonth(0); }} style={{ background:"none", border:"none", cursor:"pointer", fontSize:"1.1rem", color:"var(--text3)", padding:"0 .2rem", fontFamily:"inherit", lineHeight:1 }}>›</button>
             </div>
 
             <div style={{ display:"flex", gap:3, paddingBottom:".75rem", overflowX:"auto" }}>
