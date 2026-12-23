@@ -314,7 +314,7 @@ function DecInput({ value, onCommit, placeholder, style }) {
 var CSS_STR = [
   "@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Fraunces:ital,wght@0,300;0,600;1,300&display=swap');",
   "*{box-sizing:border-box;margin:0;padding:0;}",
-  "body{background:#f8f7f4;}",
+  "body{background:var(--bg);color:var(--text);}",
   ":root{",
   "--bg:#f8f7f4;--surface:#fff;--surface2:#f4f3f0;",
   "--border:#e8e6e0;--border2:#d4d0c8;",
@@ -326,7 +326,33 @@ var CSS_STR = [
   "--orange:#ea580c;--orange-l:#fff7ed;",
   "--shadow:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);",
   "--shadow-md:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.05);",
-  "--radius:12px;--radius-sm:8px;",
+  "--radius:12px;--radius-sm:8px;color-scheme:light;",
+  "}",
+  "@media(prefers-color-scheme:dark){:root:not([data-theme='light']){",
+  "--bg:#1a1917;--surface:#242320;--surface2:#2e2d29;",
+  "--border:#3c3b36;--border2:#514f48;",
+  "--text:#f0ede8;--text2:#9e9890;--text3:#68645c;",
+  "--dirk:#60a5fa;--dirk-l:#172554;--dirk-b:#1e3a8a;",
+  "--shelley:#f472b6;--shelley-l:#3b0a26;--shelley-b:#831843;",
+  "--green:#22c55e;--green-l:#052e16;",
+  "--red:#f87171;--red-l:#450a0a;",
+  "--orange:#fb923c;--orange-l:#431407;",
+  "--shadow:0 1px 3px rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.2);",
+  "--shadow-md:0 4px 12px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.2);",
+  "color-scheme:dark;",
+  "}}",
+  ":root[data-theme='dark']{",
+  "--bg:#1a1917;--surface:#242320;--surface2:#2e2d29;",
+  "--border:#3c3b36;--border2:#514f48;",
+  "--text:#f0ede8;--text2:#9e9890;--text3:#68645c;",
+  "--dirk:#60a5fa;--dirk-l:#172554;--dirk-b:#1e3a8a;",
+  "--shelley:#f472b6;--shelley-l:#3b0a26;--shelley-b:#831843;",
+  "--green:#22c55e;--green-l:#052e16;",
+  "--red:#f87171;--red-l:#450a0a;",
+  "--orange:#fb923c;--orange-l:#431407;",
+  "--shadow:0 1px 3px rgba(0,0,0,.3),0 1px 2px rgba(0,0,0,.2);",
+  "--shadow-md:0 4px 12px rgba(0,0,0,.4),0 2px 4px rgba(0,0,0,.2);",
+  "color-scheme:dark;",
   "}",
   "input,select,button{font-family:'DM Sans',sans-serif;}",
   "input:focus,select:focus{outline:2px solid var(--dirk);outline-offset:1px;}",
@@ -504,6 +530,7 @@ export default function App() {
   var [tab,   setTab]     = useState("plan");
   var [notif, setNotif]   = useState("");
   var [privacyMode, setPrivacyMode] = useState(false);
+  var [darkMode,    setDarkMode]    = useState(function(){ try { return localStorage.getItem("theme") === "dark"; } catch(e){ return false; } });
   var [syncModal, setSyncModal]     = useState(false);
   var [syncInput, setSyncInput]     = useState("");
   var [syncing, setSyncing]   = useState(false);
@@ -571,6 +598,10 @@ export default function App() {
   }, [loaded]);
 
   useEffect(function() { _privacy.mode = privacyMode; }, [privacyMode]);
+  useEffect(function() {
+    document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
+    try { localStorage.setItem("theme", darkMode ? "dark" : "light"); } catch(e){}
+  }, [darkMode]);
 
   async function manualSync() {
     setSyncing(true);
@@ -1224,6 +1255,9 @@ export default function App() {
                 <span style={{ fontFamily:"Fraunces,serif", fontStyle:"italic", fontWeight:300, fontSize:".95rem", color:"var(--text2)" }}>Dirk &amp; Shelley</span>
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:".5rem", flexWrap:"wrap", justifyContent:"flex-end" }}>
+                <button onClick={function(){ setDarkMode(function(d){ return !d; }); }} title={darkMode ? "Licht thema" : "Donker thema"} style={{ fontSize:".82rem", lineHeight:1, color:"var(--text3)", background:"none", border:"1px solid var(--border)", cursor:"pointer", padding:"3px 7px", borderRadius:6, fontFamily:"inherit", WebkitTapHighlightColor:"transparent" }}>
+                  {darkMode ? "☀" : "☾"}
+                </button>
                 <button onClick={function(){ setPrivacyMode(function(p){ return !p; }); }} title={privacyMode ? "Bedragen tonen" : "Bedragen verbergen"} style={{ fontSize:".75rem", color: privacyMode ? "var(--dirk)" : "var(--text3)", background: privacyMode ? "var(--dirk-l)" : "none", border: privacyMode ? "1px solid var(--dirk-b)" : "1px solid var(--border)", cursor:"pointer", padding:"2px 8px", borderRadius:6, fontFamily:"inherit", WebkitTapHighlightColor:"transparent", fontWeight: privacyMode ? 600 : 400 }}>
                   {privacyMode ? "Verborgen" : "Verbergen"}
                 </button>
